@@ -1,0 +1,67 @@
+package:
+  name: tarsnap
+  version: "1.0.41"
+  epoch: 0
+  description: "Online backups for the truly paranoid"
+  # Tarsnap ships a BSD-2-Clause-style license, but redistribution is only
+  # permitted "for the sole purpose of using the tarsnap backup service"
+  copyright:
+    - license: LicenseRef-Tarsnap-BSD2Clause-like
+      license-path: COPYING
+  dependencies:
+    runtime:
+      - acl-libs
+      - libbz2
+      - libcrypto3
+      - musl
+      - xz-libs
+      - zlib
+
+environment:
+  contents:
+    repositories:
+      - https://dl-cdn.alpinelinux.org/alpine/v3.25/main
+    packages:
+      - acl-dev
+      - alpine-baselayout
+      - attr-dev
+      - build-base
+      - bzip2-dev
+      - ca-certificates-bundle
+      - e2fsprogs-dev
+      - libc-utils
+      - openssl-dev
+      - pkgconf
+      - xz-dev
+      - zlib-dev
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://www.tarsnap.com/download/tarsnap-autoconf-1.0.41.tgz
+      expected-sha256: bebdbe1e6e91233755beb42ef0b4adbefd9573455258f009fb331556c799b3d0
+  - uses: autoconf/configure
+    with:
+      opts: |
+        LIBS=-lacl --sysconfdir=/etc
+  - uses: autoconf/make
+  - uses: autoconf/make-install
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      repositories:
+        - https://dl-cdn.alpinelinux.org/alpine/v3.25/main
+      packages:
+        - busybox
+        - tarsnap
+  pipeline:
+    - runs: |
+        tarsnap --version
+        # Sanity-check that the config path and subcommands are wired up.
+        tarsnap --help | grep -q "tarsnap"
+        # ACL support: the imported libacl symbols live in .dynstr, so they
+        # survive the strip step.
+        grep -qa acl_set_file /usr/bin/tarsnap
+        grep -qa libacl.so.1 /usr/bin/tarsnap
